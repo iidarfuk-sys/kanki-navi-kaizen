@@ -13,8 +13,8 @@ h1{font-size:20px;margin:0}h2{font-size:17px;margin:26px 0 8px}
 button{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:0 13px}
 button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
 #view{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:12px;background:#0b1216;isolation:isolate}
-.layer{position:absolute;inset:0}.layer img{position:absolute;max-width:none}.ir img{filter:brightness(1.7) contrast(1.5)}
-#lines{mix-blend-mode:screen}#lines img{filter:invert(1) sepia(1) saturate(4) brightness(1.15)}
+.layer{position:absolute;inset:0}.layer img{position:absolute;max-width:none}.fine img{filter:contrast(.85) brightness(1.8)}.fine .col{filter:none;mix-blend-mode:color}.layer{isolation:isolate}.ir img{filter:brightness(1.7) contrast(1.5)}
+#lines{isolation:auto;mix-blend-mode:screen}#lines img{filter:invert(1) sepia(1) saturate(4) brightness(1.15)}
 .pin{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:3px solid #ff3b30;border-radius:50%;box-shadow:0 0 0 2px #fff,inset 0 0 0 1px #fff}
 .city{position:absolute;color:#fff;font-size:12px;transform:translate(6px,-50%);text-shadow:0 0 3px #000,0 0 3px #000}
 .city:before{content:"";position:absolute;left:-8px;top:50%;width:5px;height:5px;margin-top:-2px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
@@ -35,7 +35,7 @@ p.n{font-size:14px;color:var(--sub);margin:8px 0}a{color:var(--acc)}
 <div id="view"><div id="pics"></div><div id="lines" class="layer"></div><div id="cities" class="layer"></div><div class="pin" role="img" aria-label="ハウスの位置"></div><div id="stamp">読み込み中</div><div id="msg" hidden></div></div>
 <input id="t" type="range" min="0" max="144" value="144" aria-label="画像の時刻">
 <div class="ends"><span>24時間前</span><span>最新</span></div>
-<div class="row" id="zoom"><button data-z="1">広域</button><button data-z="2.4">九州</button><button data-z="7">筑後周辺</button></div>
+<div class="row" id="zoom"><button data-z="1">広域</button><button data-z="2.4">九州</button><button data-z="5">筑後周辺</button></div>
 <div class="row"><button id="play">直近3時間を再生</button><button id="ir">夜用の画像にする</button></div>
 <h2>雲量と日射の予報</h2>
 <div class="days" id="days"></div>
@@ -43,16 +43,16 @@ p.n{font-size:14px;color:var(--sub);margin:8px 0}a{color:var(--acc)}
 <div class="key"><i style="background:var(--low)"></i>低い雲<i style="background:var(--cloud)"></i>雲全体<i style="background:var(--sun)"></i>日射量</div></div>
 <p class="n">グラフを押すと、その時刻の数値が出ます。過ぎた時刻なら、上の衛星画像も同じ時刻に変わります。</p>
 <h2>見るときの注意</h2>
-<p class="n">実際の雲は衛星画像で見てください。グラフは過ぎた時刻も含めて予報モデルの計算値で、観測値ではありません。画像の1マスは約2km、予報は約5km四方なので、小さな雲がハウスの真上にあるかまでは分かりません。</p>
+<p class="n">実際の雲は衛星画像で見てください。グラフは過ぎた時刻も含めて予報モデルの計算値で、観測値ではありません。衛星画像の細かさは、日中の「九州」「筑後周辺」で約1km、それ以外は約2kmです。約1kmの画像は30〜50分ほど遅れて届くため、「筑後周辺」では最新より少し前の時刻を表示します。目盛りを右端に動かすと、粗い最新の画像が見られます。予報は約5km四方です。小さな雲がハウスの真上にあるかまでは分かりません。</p>
 <h2>ハウスの位置</h2>
 <p class="n" id="loc"></p><button id="gps">今いる場所をハウスにする</button>
 <p class="n">ハウスの中で1回押してください。位置はこのスマホに保存します。予報を取るときだけ、約1km単位に丸めてOpen-Meteoへ送ります。</p>
-<p class="n">出典：<a href="https://www.jma.go.jp/bosai/map.html#contents=himawari">気象庁（ひまわり画像を加工）</a>、<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院（白地図を加工）</a>、<a href="https://open-meteo.com/">Open-Meteo</a>（気象庁モデル、CC BY 4.0）</p>
+<p class="n">出典：<a href="https://www.jma.go.jp/bosai/map.html#contents=himawari">気象庁（ひまわり画像を加工）</a>、<a href="https://www.earthdata.nasa.gov/gibs">NASA GIBS（ひまわり画像を加工）</a>、<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院（白地図を加工）</a>、<a href="https://open-meteo.com/">Open-Meteo</a>（気象庁モデル、CC BY 4.0）</p>
 </main><script>
 const $=i=>document.getElementById(i),TEN=6e5,H=36e5,JST=9*H;
 let home={lat:33.21,lon:130.50,set:false};
 try{const s=JSON.parse(localStorage.getItem('house'));if(s&&isFinite(s.lat)&&isFinite(s.lon))home={...s,set:true}}catch(e){}
-let zoom=2.4,latest=0,idx=144,forceIR=false,seq=0,playing=null,fc=null,day=null,sel=null;
+let zoom=2.4,latest=0,idx=144,forceIR=false,follow=true,seq=0,playing=null,fc=null,day=null,sel=null;
 const p2=n=>String(n).padStart(2,'0');
 const utc=t=>{const d=new Date(t);return d.getUTCFullYear()+p2(d.getUTCMonth()+1)+p2(d.getUTCDate())+p2(d.getUTCHours())+p2(d.getUTCMinutes())+'00'};
 const jd=t=>new Date(t+JST);
@@ -63,28 +63,31 @@ function sunElev(t){const d=new Date(t),n=(t-Date.UTC(d.getUTCFullYear(),0,1))/8
  const dec=-23.44*Math.cos(2*Math.PI*(n+10)/365)*r,h=((d.getUTCHours()+d.getUTCMinutes()/60+home.lon/15)-12)*15*r;
  return Math.asin(Math.sin(home.lat*r)*Math.sin(dec)+Math.cos(home.lat*r)*Math.cos(dec)*Math.cos(h))/r}
 const isIR=t=>forceIR||sunElev(t)<8;
-function tiles(){const w=$('view').clientWidth,s=256*zoom,[cx,cy]=proj(home.lat,home.lon),o=[],r=w/2/s;
+function tiles(k=1){const w=$('view').clientWidth,s=256*zoom/k,[cx,cy]=proj(home.lat,home.lon).map(v=>v*k),o=[],r=w/2/s;
  for(let x=Math.floor(cx-r);x<=Math.floor(cx+r);x++)for(let y=Math.floor(cy-r);y<=Math.floor(cy+r);y++)o.push({x,y,l:w/2+(x-cx)*s,t:w/2+(y-cy)*s,s});return o}
 const place=(im,q)=>im.style.cssText=`left:${q.l}px;top:${q.t}px;width:${q.s+.6}px;height:${q.s+.6}px`;
 const url=(t,ir,q)=>{const u=utc(t);return`https://www.jma.go.jp/bosai/himawari/data/satimg/${u}/jp/${u}/${ir?'B13/TBB':'REP/ETC'}/6/${q.x}/${q.y}.jpg`};
+const fineUrl=(t,q)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band3_Red_Visible_1km/default/${new Date(t).toISOString().slice(0,19)}Z/GoogleMapsCompatible_Level7/7/${q.y}/${q.x}.png`;
 function load(src){return new Promise(res=>{const im=new Image();im.alt='';im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
-async function show(t){const my=++seq,ir=isIR(t),qs=tiles(),ims=await Promise.all(qs.map(q=>load(url(t,ir,q))));
- if(my!==seq)return true;const ok=ims.some(Boolean);
- if(ok){const L=document.createElement('div');L.className='layer'+(ir?' ir':'');ims.forEach((im,i)=>{if(im){place(im,qs[i]);L.append(im)}});$('pics').replaceChildren(L);$('msg').hidden=true}
+async function show(t){const my=++seq,ir=isIR(t),qs=tiles(),fq=!ir&&zoom>2?tiles(2):[],[ims,fs]=await Promise.all([Promise.all(qs.map(q=>load(url(t,ir,q)))),Promise.all(fq.map(q=>load(fineUrl(t,q))))]);
+ if(my!==seq)return true;const fine=fs.length>0&&fs.every(Boolean),ok=fine||ims.some(Boolean);
+ if(ok){const L=document.createElement('div');L.className='layer'+(ir?' ir':fine?' fine':'');if(fine)fs.forEach((im,i)=>{place(im,fq[i]);L.append(im)});ims.forEach((im,i)=>{if(im){place(im,qs[i]);im.className='col';L.append(im)}});$('pics').replaceChildren(L);$('msg').hidden=true}
  else{$('pics').replaceChildren();$('msg').textContent='この時刻の画像は取れませんでした。';$('msg').hidden=false}
- $('stamp').textContent=label(t)+(ir?'　夜用（赤外）':'　カラー');$('t').setAttribute('aria-valuetext',label(t));return ok}
+ $('stamp').textContent=label(t)+(ir?'　夜用（赤外）約2km':fine?'　細かい画像 約1km':'　カラー 約2km');$('t').setAttribute('aria-valuetext',label(t));return ok}
 const cur=()=>latest-(144-idx)*TEN;
 async function findLatest(){const base=Math.floor((Date.now()-6e5)/TEN)*TEN,[cx,cy]=proj(home.lat,home.lon),q={x:Math.floor(cx),y:Math.floor(cy)};
  for(let k=0;k<9;k++){if(await load(url(base-k*TEN,isIR(base-k*TEN),q)))return base-k*TEN}return base}
-function frame(){const qs=tiles();$('lines').replaceChildren(...qs.map(q=>{const im=new Image();im.alt='';im.onerror=()=>im.remove();im.src=`https://cyberjapandata.gsi.go.jp/xyz/blank/6/${q.x}/${q.y}.png`;place(im,q);return im}));
- $('lines').style.opacity=zoom>5?.4:.75;const w=$('view').clientWidth,s=256*zoom,[cx,cy]=proj(home.lat,home.lon),c=zoom>5?[['久留米',33.319,130.508],['大牟田',33.030,130.446],['佐賀',33.249,130.300],['八女市黒木',33.215,130.670]]:zoom>2?[['福岡',33.590,130.402],['熊本',32.803,130.708],['長崎',32.750,129.878],['大分',33.238,131.613],['鹿児島',31.597,130.557]]:[['福岡',33.590,130.402],['鹿児島',31.597,130.557],['広島',34.385,132.455],['釜山',35.18,129.075]];
+function frame(){const lk=zoom>2?2:1,qs=tiles(lk);$('lines').replaceChildren(...qs.map(q=>{const im=new Image();im.alt='';im.onerror=()=>im.remove();im.src=`https://cyberjapandata.gsi.go.jp/xyz/blank/${lk+5}/${q.x}/${q.y}.png`;place(im,q);return im}));
+ $('lines').style.opacity=zoom>4?.6:.75;const w=$('view').clientWidth,s=256*zoom,[cx,cy]=proj(home.lat,home.lon),c=zoom>4?[['久留米',33.319,130.508],['大牟田',33.030,130.446],['佐賀',33.249,130.300],['八女市黒木',33.215,130.670]]:zoom>2?[['福岡',33.590,130.402],['熊本',32.803,130.708],['長崎',32.750,129.878],['大分',33.238,131.613],['鹿児島',31.597,130.557]]:[['福岡',33.590,130.402],['鹿児島',31.597,130.557],['広島',34.385,132.455],['釜山',35.18,129.075]];
  $('cities').replaceChildren(...c.map(([n,a,o])=>{const[x,y]=proj(a,o),e=document.createElement('span');e.className='city';e.textContent=n;e.style.left=w/2+(x-cx)*s+'px';e.style.top=w/2+(y-cy)*s+'px';return e}));
  document.querySelectorAll('#zoom button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zoom))}
 function stop(){if(playing){playing.on=false;playing=null;$('play').textContent='直近3時間を再生'}}
 async function play(){if(playing){stop();return}const me=playing={on:true};$('play').textContent='止める';
- const ts=[];for(let i=126;i<=144;i++)ts.push(i);const q=tiles();ts.forEach(i=>{const t=latest-(144-i)*TEN;q.forEach(z=>load(url(t,isIR(t),z)))});
- for(const i of ts){if(!me.on)return;idx=i;$('t').value=i;await Promise.all([show(cur()),new Promise(r=>setTimeout(r,320))])}if(me.on)stop()}
-async function refresh(){const n=await findLatest(),keep=cur();if(!latest||idx===144){latest=n;idx=144}else{latest=n;idx=Math.max(0,Math.min(144,144-Math.round((n-keep)/TEN)))}$('t').value=idx;if(!playing)await show(cur())}
+ const ts=[];for(let i=126;i<=144;i++)ts.push(i);const q=tiles(),f=zoom>2?tiles(2):[];ts.forEach(i=>{const t=latest-(144-i)*TEN;q.forEach(z=>load(url(t,isIR(t),z)));if(!isIR(t))f.forEach(z=>load(fineUrl(t,z)))});
+ for(const i of ts){if(!me.on)return;idx=i;$('t').value=i;await Promise.all([show(cur()),new Promise(r=>setTimeout(r,320))])}if(me.on){stop();if(zoom>4){follow=true;toNewest()}}}
+async function sharpIdx(){if(zoom<4||isIR(latest))return 144;const q=tiles(2);for(let k=0;k<=9;k++){const t=latest-k*TEN;if(isIR(t))break;if((await Promise.all(q.map(z=>load(fineUrl(t,z))))).every(Boolean))return 144-k}return 144}
+async function toNewest(){const z=zoom,i=await sharpIdx();if(z!==zoom||!follow||playing)return;idx=i;$('t').value=i;await show(cur())}
+async function refresh(){const n=await findLatest(),keep=cur();if(!latest||follow){latest=n;await toNewest();return}else{latest=n;idx=Math.max(0,Math.min(144,144-Math.round((n-keep)/TEN)))}$('t').value=idx;if(!playing)await show(cur())}
 async function forecast(){try{
  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${home.lat.toFixed(2)}&longitude=${home.lon.toFixed(2)}&hourly=cloud_cover,cloud_cover_low,shortwave_radiation&models=jma_seamless&past_days=1&forecast_days=3&timezone=Asia%2FTokyo`);
  if(!r.ok)throw 0;const h=(await r.json()).hourly;
@@ -109,11 +112,11 @@ function draw(){if(!fc)return;const now=Date.now(),today=dayKey(now),keys=[...ne
  g+=`<rect x="${X(i)-.5}" width="13" y="14" height="212" rx="3" fill="none" stroke="var(--acc)" stroke-width="2"/>`;$('ch').innerHTML=g;
  const f=a[i];$('read').innerHTML=`${label(f.t)}　${f.t<=now?'計算値':'予報'}<br>雲量 <b>${num(f.c,'%')}</b>（低い雲 ${num(f.l,'%')}）　日射 <b>${num(f.s,' W/m²')}</b>`}
 $('ch').onclick=e=>{if(!fc)return;const b=$('ch').getBoundingClientRect(),i=Math.max(0,Math.min(23,Math.floor(((e.clientX-b.left)/b.width*340-32)/12.6))),a=fc.filter(f=>dayKey(f.t)===day);if(!a[i])return;sel=a[i].t;draw();
- const k=144-Math.round((latest-sel)/TEN);if(latest&&k>=0&&k<=144){stop();idx=k;$('t').value=k;show(cur())}};
-$('t').oninput=()=>{stop();idx=+$('t').value;$('stamp').textContent=label(cur());clearTimeout($('t')._d);$('t')._d=setTimeout(()=>show(cur()),130)};
-$('zoom').onclick=e=>{const z=+e.target.dataset.z;if(z){zoom=z;frame();show(cur())}};
+ const k=144-Math.round((latest-sel)/TEN);if(latest&&k>=0&&k<=144){stop();follow=false;idx=k;$('t').value=k;show(cur())}};
+$('t').oninput=()=>{stop();idx=+$('t').value;follow=idx===144&&zoom<4;$('stamp').textContent=label(cur());clearTimeout($('t')._d);$('t')._d=setTimeout(()=>show(cur()),130)};
+$('zoom').onclick=e=>{const z=+e.target.dataset.z;if(z){stop();zoom=z;frame();if(follow)toNewest();else show(cur())}};
 $('play').onclick=play;$('ir').onclick=()=>{forceIR=!forceIR;$('ir').textContent=forceIR?'カラーに戻す':'夜用の画像にする';show(cur())};
-const all=()=>Promise.all([refresh(),forecast()]);$('reload').onclick=async()=>{$('reload').disabled=true;stop();idx=144;await all();$('reload').disabled=false};
+const all=()=>Promise.all([refresh(),forecast()]);$('reload').onclick=async()=>{$('reload').disabled=true;stop();follow=true;await all();$('reload').disabled=false};
 function loc(){$('loc').textContent=home.set?'ハウスの位置を登録済みです。':'まだ登録がないため、筑後市の中心あたりを表示しています。'}
 $('gps').onclick=()=>{if(!navigator.geolocation){$('loc').textContent='このブラウザでは位置を取れません。';return}$('loc').textContent='位置を確認しています';
  navigator.geolocation.getCurrentPosition(p=>{home={lat:p.coords.latitude,lon:p.coords.longitude,set:true};let ok=true;try{localStorage.setItem('house',JSON.stringify(home))}catch(e){ok=false}loc();if(!ok)$('loc').textContent='表示は変えましたが、保存できませんでした。';frame();all()},()=>{$('loc').textContent='位置を取れませんでした。スマホの設定で、ブラウザの位置情報を許可してください。'},{enableHighAccuracy:true,timeout:15000})};
