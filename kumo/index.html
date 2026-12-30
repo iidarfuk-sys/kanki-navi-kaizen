@@ -36,7 +36,7 @@ p.n{font-size:14px;color:var(--sub);margin:8px 0}a{color:var(--acc)}
 <input id="t" type="range" min="0" max="144" value="144" aria-label="画像の時刻">
 <div class="ends"><span>24時間前</span><span>最新</span></div>
 <div class="row" id="zoom"><button data-z="1">広域</button><button data-z="2.4">九州</button><button data-z="5">筑後周辺</button></div>
-<div class="row"><button id="play">直近3時間を再生</button><button id="ir">夜用の画像にする</button></div>
+<div class="row"><button id="play">直近3時間を再生</button><button id="dayplay">昼間を再生</button></div><div class="row"><button id="ir">夜用の画像にする</button></div>
 <h2>雲量と日射の予報</h2>
 <div class="days" id="days"></div>
 <div class="card"><div id="read">読み込み中</div><svg id="ch" viewBox="0 0 340 250" role="img" aria-label="1時間ごとの雲量と日射量"></svg>
@@ -77,11 +77,12 @@ function fineTiles(){const w=$('view').clientWidth,z=zoom>4?5:4,n=z===5?22000:11
 const p3=n=>String(n).padStart(3,'0');
 const fineUrl=(t,q)=>{const u=utc(t);return`https://slider.cira.colostate.edu/data/imagery/${u.slice(0,4)}/${u.slice(4,6)}/${u.slice(6,8)}/himawari---full_disk/band_03/${u}/0${q.z}/${p3(q.y)}_${p3(q.x)}.png`};
 function load(src){return new Promise(res=>{const im=new Image();im.alt='';im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
-async function show(t){const my=++seq,ir=isIR(t),qs=tiles(),fq=!ir&&zoom>2?fineTiles():[],[ims,fs]=await Promise.all([Promise.all(qs.map(q=>load(url(t,ir,q)))),Promise.all(fq.map(q=>load(fineUrl(t,q))))]);
- if(my!==seq)return true;const fine=fs.length>0&&fs.every(Boolean),ok=fine||ims.some(Boolean);
- if(ok){const L=document.createElement('div');L.className='layer'+(ir?' ir':fine?' fine':'');if(fine)fs.forEach((im,i)=>{im.style.cssText=fq[i].css;L.append(im)});ims.forEach((im,i)=>{if(im){place(im,qs[i]);im.className='col';L.append(im)}});$('pics').replaceChildren(L);$('msg').hidden=true}
- else{$('pics').replaceChildren();$('msg').textContent='この時刻の画像は取れませんでした。';$('msg').hidden=false}
- $('stamp').textContent=label(t)+(ir?'　夜用（赤外）約2km':fine?'　細かい画像 '+(zoom>4?'約500m':'約1km'):'　カラー 約2km');$('t').setAttribute('aria-valuetext',label(t));return ok}
+async function build(t){const ir=isIR(t),qs=tiles(),fq=!ir&&zoom>2?fineTiles():[],[ims,fs]=await Promise.all([Promise.all(qs.map(q=>load(url(t,ir,q)))),Promise.all(fq.map(q=>load(fineUrl(t,q))))]);
+ const fine=fs.length>0&&fs.every(Boolean),ok=fine||ims.some(Boolean),L=document.createElement('div');L.className='layer'+(ir?' ir':fine?' fine':'');
+ if(fine)fs.forEach((im,i)=>{im.style.cssText=fq[i].css;L.append(im)});ims.forEach((im,i)=>{if(im){place(im,qs[i]);im.className='col';L.append(im)}});return{t,ir,fine,ok,L,full:ims.every(Boolean)}}
+function put(f){if(f.ok){$('pics').replaceChildren(f.L);$('msg').hidden=true}else{$('pics').replaceChildren();$('msg').textContent='この時刻の画像は取れませんでした。';$('msg').hidden=false}
+ $('stamp').textContent=label(f.t)+(f.ir?'　夜用（赤外）約2km':f.fine?'　細かい画像 '+(zoom>4?'約500m':'約1km'):'　カラー 約2km');$('t').setAttribute('aria-valuetext',label(f.t))}
+async function show(t){const my=++seq,f=await build(t);if(my!==seq)return true;put(f);return f.ok}
 const cur=()=>latest-(144-idx)*TEN;
 async function findLatest(){const base=Math.floor((Date.now()-6e5)/TEN)*TEN,[cx,cy]=proj(home.lat,home.lon),q={x:Math.floor(cx),y:Math.floor(cy)};
  for(let k=0;k<9;k++){if(await load(url(base-k*TEN,isIR(base-k*TEN),q)))return base-k*TEN}return base}
@@ -89,10 +90,23 @@ function frame(){const lk=zoom>2?2:1,qs=tiles(lk);$('lines').replaceChildren(...
  $('lines').style.opacity=zoom>4?.45:.7;const w=$('view').clientWidth,s=256*zoom,[cx,cy]=proj(home.lat,home.lon),c=zoom>4?[['久留米',33.319,130.508],['大牟田',33.030,130.446],['佐賀',33.249,130.300],['八女市黒木',33.215,130.670]]:zoom>2?[['福岡',33.590,130.402],['熊本',32.803,130.708],['長崎',32.750,129.878],['大分',33.238,131.613],['鹿児島',31.597,130.557]]:[['福岡',33.590,130.402],['鹿児島',31.597,130.557],['広島',34.385,132.455],['釜山',35.18,129.075]];
  $('cities').replaceChildren(...c.map(([n,a,o])=>{const[x,y]=proj(a,o),e=document.createElement('span');e.className='city';e.textContent=n;e.style.left=w/2+(x-cx)*s+'px';e.style.top=w/2+(y-cy)*s+'px';return e}));
  document.querySelectorAll('#zoom button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===zoom))}
-function stop(){if(playing){playing.on=false;playing=null;$('play').textContent='直近3時間を再生'}}
-async function play(){if(playing){stop();return}const me=playing={on:true};$('play').textContent='止める';
- const ts=[];for(let i=126;i<=144;i++)ts.push(i);const q=tiles(),f=zoom>2?fineTiles():[];ts.forEach(i=>{const t=latest-(144-i)*TEN;q.forEach(z=>load(url(t,isIR(t),z)));if(!isIR(t))f.forEach(z=>load(fineUrl(t,z)))});
- for(const i of ts){if(!me.on)return;idx=i;$('t').value=i;await Promise.all([show(cur()),new Promise(r=>setTimeout(r,320))])}if(me.on){stop();if(zoom>4){follow=true;toNewest()}}}
+const names={play:'直近3時間を再生',dayplay:'昼間を再生'};
+function stop(){if(playing){playing.on=false;$(playing.id).textContent=names[playing.id];playing=null}}
+// 全部読み込んでから、1枚0.25秒の一定の速さで流す
+async function run(id,ts){if(playing){const same=playing.id===id;stop();if(same)return}
+ const me=playing={on:true,id},b=$(id),fs=[];let n=0,k=0;b.textContent='読み込み中';
+ await Promise.all([1,2,3,4,5,6].map(async()=>{while(me.on&&k<ts.length){const i=k++;fs[i]=await build(ts[i]);n++;if(me.on)b.textContent=`読み込み中 ${n}/${ts.length}`}}));if(!me.on)return;
+ // 画質や欠けがまざるとちらつくので、そろっている時刻だけを使う
+ const good=fs.filter(f=>f.ok&&f.full),sharp=good.filter(f=>f.fine||f.ir),use=sharp.length>=good.length/2?sharp:good;
+ if(!use.length){stop();$('msg').textContent='再生できる画像がありませんでした。';$('msg').hidden=false;return}
+ b.textContent='止める';++seq;const ready=f=>Promise.all([...f.L.children].map(im=>im.decode().catch(()=>{})));await ready(use[0]);
+ let at=performance.now();for(let i=0;i<use.length;i++){if(!me.on)return;const f=use[i];put(f);idx=Math.max(0,Math.min(144,144-Math.round((latest-f.t)/TEN)));$('t').value=idx;
+  at+=250;await Promise.all([i+1<use.length?ready(use[i+1]):0,new Promise(r=>setTimeout(r,Math.max(0,at-performance.now())))]);at=Math.max(at,performance.now()-50)}
+ if(me.on){stop();if(id==='play'&&zoom>4){follow=true;toNewest()}}}
+const play=()=>run('play',Array.from({length:19},(_,i)=>latest-(18-i)*TEN));
+// 24時間以内で、昼間の画像が多く残っている日を選ぶ
+function playDay(){const by={};for(let i=0;i<=144;i++){const t=latest-(144-i)*TEN;if(sunElev(t)>=8)(by[dayKey(t)]??=[]).push(t)}
+ const d=Object.keys(by).sort((a,b)=>by[b].length-by[a].length||(a<b?1:-1))[0];if(d){follow=false;if(forceIR){forceIR=false;$('ir').textContent='夜用の画像にする'}run('dayplay',by[d])}}
 async function sharpIdx(){if(zoom<4||isIR(latest))return 144;const q=fineTiles();for(let k=0;k<=9;k++){const t=latest-k*TEN;if(isIR(t))break;if((await Promise.all(q.map(z=>load(fineUrl(t,z))))).every(Boolean))return 144-k}return 144}
 async function toNewest(){const z=zoom,i=await sharpIdx();if(z!==zoom||!follow||playing)return;idx=i;$('t').value=i;await show(cur())}
 async function refresh(){const n=await findLatest(),keep=cur();if(!latest||follow){latest=n;await toNewest();return}else{latest=n;idx=Math.max(0,Math.min(144,144-Math.round((n-keep)/TEN)))}$('t').value=idx;if(!playing)await show(cur())}
@@ -123,7 +137,7 @@ $('ch').onclick=e=>{if(!fc)return;const b=$('ch').getBoundingClientRect(),i=Math
  const k=144-Math.round((latest-sel)/TEN);if(latest&&k>=0&&k<=144){stop();follow=false;idx=k;$('t').value=k;show(cur())}};
 $('t').oninput=()=>{stop();idx=+$('t').value;follow=idx===144&&zoom<4;$('stamp').textContent=label(cur());clearTimeout($('t')._d);$('t')._d=setTimeout(()=>show(cur()),130)};
 $('zoom').onclick=e=>{const z=+e.target.dataset.z;if(z){stop();zoom=z;frame();if(follow)toNewest();else show(cur())}};
-$('play').onclick=play;$('ir').onclick=()=>{forceIR=!forceIR;$('ir').textContent=forceIR?'カラーに戻す':'夜用の画像にする';show(cur())};
+$('play').onclick=()=>play();$('dayplay').onclick=playDay;$('ir').onclick=()=>{forceIR=!forceIR;$('ir').textContent=forceIR?'カラーに戻す':'夜用の画像にする';show(cur())};
 const all=()=>Promise.all([refresh(),forecast()]);$('reload').onclick=async()=>{$('reload').disabled=true;stop();follow=true;await all();$('reload').disabled=false};
 function loc(){$('loc').textContent=home.set?'ハウスの位置を登録済みです。':'まだ登録がないため、筑後市の中心あたりを表示しています。'}
 $('gps').onclick=()=>{if(!navigator.geolocation){$('loc').textContent='このブラウザでは位置を取れません。';return}$('loc').textContent='位置を確認しています';
